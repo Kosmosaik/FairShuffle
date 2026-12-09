@@ -1,0 +1,1735 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Space out repeated artists and save the exact playback order to Spotify.">
+  <title>FairShuffle</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #131219;
+      --panel: #1c1b24;
+      --well: #18171f;
+      --raised: #25232f;
+      --line: #373440;
+      --ink: #f7f3fa;
+      --muted: #bbb5c6;
+      --accent: #d7c5ff;
+      --accent-ink: #251640;
+      --good: #a7e8ba;
+      --warn: #ffd3a0;
+      --error: #ffb4bc;
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 290px; color: var(--ink); background: var(--bg); }
+    button, input, select { font: inherit; }
+    button, select, input { min-width: 0; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .48; }
+    option { color: var(--ink); background: var(--well); }
+    a { color: var(--accent); text-underline-offset: .21em; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(2.8rem, 8vw, 5rem); line-height: .96; letter-spacing: -.075em; }
+    h2 { font-size: 1.22rem; letter-spacing: -.025em; }
+    h3 { font-size: 1rem; }
+    small, .small { font-size: .82rem; }
+    .muted { color: var(--muted); }
+    .label { font-size: .83rem; font-weight: 650; color: var(--muted); }
+    .shell { max-width: 1270px; margin: auto; padding: 0 clamp(16px, 4vw, 48px); }
+    .mast { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+    .brand, .account { display: flex; align-items: center; gap: 10px; }
+    .brand { font-weight: 760; letter-spacing: -.03em; }
+    .account { flex-wrap: wrap; justify-content: flex-end; text-align: right; overflow-wrap: anywhere; }
+    .mark { width: 35px; height: 35px; display: grid; place-content: center; gap: 3px; border-radius: 10px; background: var(--accent); }
+    .mark span { width: 14px; height: 2px; background: var(--accent-ink); transform: skewX(-30deg); border-radius: 3px; }
+    .mark span:first-child { margin-left: 5px; }
+    .mark span:last-child { margin-right: 5px; }
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: clamp(32px, 6vw, 70px) 0 30px; }
+    .hero p { color: var(--muted); max-width: 37ch; margin-top: 15px; }
+    .flow { display: grid; grid-template-columns: minmax(270px, .75fr) minmax(0, 1.65fr); align-items: start; gap: 18px; }
+    .stack { display: grid; align-content: start; gap: 18px; min-width: 0; }
+    .card { padding: clamp(15px, 2.4vw, 24px); border: 1px solid var(--line); border-radius: 20px; background: var(--panel); min-width: 0; }
+    .card > .small:not([hidden]), .hint { margin-top: 7px; }
+    .space { margin-top: 16px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .spread { justify-content: space-between; }
+    .field { display: grid; gap: 6px; margin-top: 14px; }
+    .control { width: 100%; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--well); color: var(--ink); }
+    button, .button { display: inline-flex; align-items: center; justify-content: center; padding: 9px 13px; min-height: 40px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--ink); font-size: .86rem; font-weight: 700; text-decoration: none; text-align: center; }
+    button:hover:enabled, .button:hover { border-color: var(--accent); }
+    .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .primary:hover:enabled, .primary:hover { background: #e7dcff; }
+    .quiet { background: transparent; }
+    .compact { min-height: 34px; padding: 5px 9px; font-size: .77rem; }
+    .danger { color: var(--error); }
+    .select-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .check { display: flex; align-items: flex-start; gap: 9px; margin-top: 13px; font-size: .9rem; }
+    input[type=checkbox] { accent-color: var(--accent); width: 17px; height: 17px; margin: 3px 0 0; flex: none; }
+    .twocol { display: grid; grid-template-columns: 1fr .65fr; gap: 9px; }
+    details > summary { cursor: pointer; font-size: .89rem; font-weight: 690; }
+    details[open] > summary { margin-bottom: 9px; }
+    .rule-lists { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 13px; }
+    .edit-list { display: grid; gap: 6px; list-style: none; padding: 0; margin: 9px 0 0; }
+    .edit-list li { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: .81rem; overflow-wrap: anywhere; }
+    .edit-list button { flex: none; }
+    .placeholder { min-height: 320px; display: grid; place-content: center; text-align: center; padding: 24px; }
+    .placeholder p { max-width: 38ch; margin: 7px auto 0; }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 17px; }
+    .metric { padding: clamp(9px, 2vw, 14px); background: var(--well); border: 1px solid var(--line); border-radius: 12px; }
+    .metric p { font-size: .77rem; min-height: 2.6em; color: var(--muted); line-height: 1.25; }
+    .comparison { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin-top: 6px; }
+    .current { font-size: clamp(1.05rem, 2.9vw, 1.45rem); font-weight: 770; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+    .before { color: var(--muted); font-size: .83rem; font-variant-numeric: tabular-nums; }
+    .better { color: var(--good); }
+    .worse { color: var(--warn); }
+    .notice { margin-top: 12px; font-size: .85rem; color: var(--warn); }
+    .notice:empty { display: none; }
+    .state-error { color: var(--error); }
+    .tabs { gap: 5px; }
+    .tabs button { background: transparent; }
+    .tabs [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .browse { margin: 13px 0 5px; }
+    .list { list-style: none; margin: 0; padding: 0; }
+    .track { display: grid; grid-template-columns: 2.1rem minmax(0,1fr) auto; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+    .track:last-child { border-bottom: 0; }
+    .track-number { color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; text-align: right; }
+    .track-title, .track-artist { display: block; overflow-wrap: anywhere; }
+    .track-title { font-weight: 700; font-size: .9rem; color: var(--ink); }
+    a.track-title { text-decoration-color: var(--line); }
+    a.track-title:hover { text-decoration-color: var(--accent); }
+    .track-artist { color: var(--muted); font-size: .8rem; }
+    .track-actions { justify-content: flex-end; }
+    .track-actions button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+    .pager { margin-top: 13px; }
+    .spacing { margin-top: 17px; border-top: 1px solid var(--line); padding-top: 13px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+    th, td { padding: 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    th { color: var(--muted); font-size: .77rem; }
+    td:not(:first-child) { font-variant-numeric: tabular-nums; }
+    .status { padding: 13px 16px; margin-bottom: 17px; background: var(--well); border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+    .status:focus { outline-offset: 2px; }
+    progress { width: 100%; height: 8px; accent-color: var(--accent); display: block; margin-top: 8px; }
+    dialog { width: min(94vw, 560px); max-height: 90vh; max-height: 90dvh; overflow: auto; padding: clamp(17px, 4vw, 25px); background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 17px; }
+    dialog::backdrop { background: #0b0813cd; }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+    .choices button { width: 100%; margin-top: 6px; }
+    .choice { padding: 13px; border: 1px solid var(--line); border-radius: 12px; display: grid; align-content: space-between; gap: 9px; }
+    .choice p { font-size: .81rem; color: var(--muted); }
+    .artist-list { max-height: 220px; overflow: auto; margin: 8px 0 13px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 9px; }
+    .artist-list .check { margin: 8px 0; }
+    footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 24px 0 32px; color: var(--muted); font-size: .8rem; }
+    @media (max-width: 850px) {
+      .flow { grid-template-columns: minmax(0, 1fr); }
+      .placeholder { min-height: 175px; }
+    }
+    @media (max-width: 530px) {
+      .mast { min-height: 62px; }
+      .hero { align-items: start; flex-direction: column; gap: 13px; }
+      .track { grid-template-columns: 1.45rem minmax(0,1fr); }
+      .track-actions { grid-column: 2; justify-content: flex-start; margin-top: -3px; }
+      .choices { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="mast">
+      <div class="brand"><div class="mark" aria-hidden="true"><span></span><span></span><span></span></div> FairShuffle</div>
+      <div class="account">
+        <span id="accountLabel" class="muted small" hidden></span>
+        <button id="loginBtn" class="primary" type="button">Connect Spotify</button>
+        <button id="logoutBtn" class="quiet compact" type="button" hidden>Disconnect</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="pageTitle">
+        <div>
+          <h1 id="pageTitle">Give every band<br>room to play.</h1>
+          <p>Spread repeat artists across a playlist, compare the spacing, then save the order you want to hear.</p>
+        </div>
+      </section>
+
+      <section id="statusBox" class="status" aria-label="Activity" tabindex="-1" hidden>
+        <p id="statusText" role="status"></p>
+        <progress id="progressBar" aria-label="Progress" hidden></progress>
+        <div id="statusActions" class="row space" hidden>
+          <a id="openResult" class="button" target="_blank" rel="noopener" hidden>Open in Spotify ↗</a>
+          <button id="resumeCopy" type="button" hidden>Resume saving copy</button>
+          <button id="dismissCopy" class="quiet" type="button" hidden>Dismiss unfinished copy</button>
+        </div>
+      </section>
+
+      <div class="flow">
+        <aside class="stack" aria-label="Playlist and shuffle settings">
+          <section class="card" aria-labelledby="sourceTitle">
+            <h2 id="sourceTitle">Playlist</h2>
+            <div id="offlineSource" class="space">
+              <p class="small muted">Connect Spotify to load your playlists, or try the shuffle on a sample.</p>
+              <button id="demoBtn" class="quiet space" type="button">Try sample playlist</button>
+            </div>
+            <div id="playlistSource" hidden>
+              <label class="field" for="playlistSelect"><span class="label">Choose a Spotify playlist</span></label>
+              <div class="select-row">
+                <select id="playlistSelect" class="control"></select>
+                <button id="loadBtn" type="button">Load</button>
+              </div>
+            </div>
+            <p id="sourceNote" class="small muted" hidden></p>
+          </section>
+
+          <section class="card" id="rulesCard" aria-labelledby="rulesTitle" hidden>
+            <h2 id="rulesTitle">Shuffle rules</h2>
+            <fieldset id="rulesFields" style="border:0;padding:0;margin:0;min-width:0;">
+              <div class="twocol">
+                <label class="field"><span class="label">Space artists by</span>
+                  <select id="spacingMode" class="control">
+                    <option value="tracks">Songs in between</option>
+                    <option value="minutes">Listening time</option>
+                  </select>
+                </label>
+                <label class="field"><span id="gapLabel" class="label">Target songs</span>
+                  <input id="gapInput" class="control" type="number" min="0" max="100" step="1" value="4" inputmode="numeric">
+                </label>
+              </div>
+              <p class="small muted hint">FairShuffle tries to meet this target and spreads frequent artists as evenly as it can.</p>
+              <label class="check"><input id="loopRule" type="checkbox" checked><span>Include last-to-first spacing</span></label>
+              <label class="check"><input id="creditRule" type="checkbox"><span>Count all credited artists</span></label>
+
+              <details id="advanced" class="rule-lists">
+                <summary>Artist groups and locked tracks</summary>
+                <p class="small muted">Group related acts here. Pin the opener or link tracks in the Original tab.</p>
+                <button id="addGroup" class="quiet compact space" type="button">Group artists</button>
+                <ul id="groupsList" class="edit-list"></ul>
+                <ul id="lockList" class="edit-list"></ul>
+              </details>
+            </fieldset>
+          </section>
+        </aside>
+
+        <div class="stack">
+          <section id="placeholder" class="card placeholder" aria-labelledby="emptyTitle">
+            <div>
+              <h2 id="emptyTitle">Your shuffle preview</h2>
+              <p id="emptyCopy" class="muted">Load a playlist to see its closest artist repeats and how much room a shuffle adds.</p>
+            </div>
+          </section>
+
+          <section id="previewCard" class="card" aria-labelledby="previewTitle" hidden>
+            <div class="row spread">
+              <div>
+                <h2 id="previewTitle">Artist spacing</h2>
+                <p id="previewSubtitle" class="small muted"></p>
+              </div>
+              <div class="row">
+                <button id="rerollBtn" type="button">Shuffle again</button>
+                <button id="saveBtn" class="primary" type="button">Save order</button>
+              </div>
+            </div>
+            <div id="metricTiles" class="metrics" aria-label="Spacing comparison"></div>
+            <p id="ruleResult" class="notice"></p>
+            <details id="spacingDetails" class="spacing">
+              <summary>Closest repeats by artist</summary>
+              <p id="detailsNote" class="small muted"></p>
+              <div class="table-scroll">
+                <table id="spacingTable" hidden>
+                  <thead><tr><th scope="col">Artist</th><th scope="col">Original</th><th scope="col">Selected shuffle</th><th scope="col">Positions</th></tr></thead>
+                  <tbody id="spacingRows"></tbody>
+                </table>
+              </div>
+              <button id="moreArtists" class="quiet compact space" type="button" hidden></button>
+            </details>
+          </section>
+
+          <section id="tracksCard" class="card" aria-labelledby="trackTitle" hidden>
+            <div class="row spread">
+              <h2 id="trackTitle">Track order</h2>
+              <div id="tabs" class="row tabs" role="group" aria-label="Track order to view">
+                <button type="button" class="compact" id="originalTab" aria-pressed="false">Original</button>
+                <button type="button" class="compact" id="resultTab" aria-pressed="true">Shuffled</button>
+                <button type="button" class="compact" id="previousTab" aria-pressed="false" hidden>Previous</button>
+              </div>
+            </div>
+            <p id="tabHint" class="small muted"></p>
+            <label class="field browse" for="trackSearch">
+              <span class="label">Find tracks or artists</span>
+              <input id="trackSearch" class="control" type="search" placeholder="Search this order">
+            </label>
+            <ol id="trackList" class="list"></ol>
+            <div class="row spread pager">
+              <p id="trackRange" class="small muted" aria-live="polite"></p>
+              <div class="row">
+                <button id="prevPage" class="quiet compact" type="button">Back</button>
+                <button id="nextPage" class="quiet compact" type="button">Next</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <details id="logDetails" class="space" hidden>
+        <summary>Activity details</summary>
+        <ul id="logList" class="small muted edit-list"></ul>
+      </details>
+    </main>
+
+    <footer>
+      <span>Play your saved order with Spotify Shuffle turned off.</span>
+      <div class="row">
+        <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener">Manage Spotify access</a>
+        <a href="https://buymeacoffee.com/FairShuffle" target="_blank" rel="noopener">Support FairShuffle</a>
+      </div>
+    </footer>
+  </div>
+
+  <dialog id="saveDialog" aria-labelledby="saveTitle">
+    <h2 id="saveTitle">Save playlist order</h2>
+    <p id="saveSource" class="muted small hint"></p>
+    <div class="choices">
+      <div class="choice">
+        <div>
+          <h3>Overwrite order</h3>
+          <p class="hint">Reorder the tracks in the original playlist.</p>
+          <p id="overwriteNote" class="hint"></p>
+        </div>
+        <button id="overwriteBtn" type="button">Overwrite order</button>
+      </div>
+      <div class="choice">
+        <div>
+          <h3>Save as new</h3>
+          <p class="hint">Create a private playlist from this order.</p>
+          <label class="field"><span class="label">New playlist name</span><input id="copyName" class="control" maxlength="100" type="text"></label>
+          <p id="copyNote" class="hint"></p>
+        </div>
+        <button id="copyBtn" type="button">Create playlist</button>
+      </div>
+    </div>
+    <form method="dialog" class="space"><button class="quiet" type="submit" autofocus>Cancel</button></form>
+  </dialog>
+
+  <dialog id="groupDialog" aria-labelledby="groupTitle">
+    <h2 id="groupTitle">Group related artists</h2>
+    <p class="small muted hint">Selected artists count as one group for spacing in this playlist.</p>
+    <form id="groupForm">
+      <label class="field"><span class="label">Group name</span><input id="groupName" class="control" type="text" maxlength="70" required></label>
+      <label class="field"><span class="label">Filter artists</span><input id="artistSearch" class="control" type="search" placeholder="Search credited artists"></label>
+      <div id="artistList" class="artist-list" role="group" aria-label="Artists to group"></div>
+      <p id="groupSelection" class="small muted" aria-live="polite"></p>
+      <div class="row space">
+        <button id="saveGroup" class="primary" type="submit">Add group</button>
+        <button id="cancelGroup" class="quiet" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script id="engineSource">
+"use strict";
+
+const FairEngine = (() => {
+  function randomFrom(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffle(items, random) {
+    const result = items.slice();
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  }
+
+  function prepare(tracks, rules) {
+    const artistGroups = new Map();
+    for (const group of rules.groups) {
+      for (const key of group.keys) artistGroups.set(key, group);
+    }
+    const labels = new Map();
+    const counts = new Map();
+    let duration = 0;
+    let playable = 0;
+    for (const track of tracks) {
+      if (!track.unavailable) {
+        playable++;
+        duration += track.duration;
+      }
+      const artists = track.unavailable ? [] : rules.credits ? track.artists : track.artists.slice(0, 1);
+      track.keys = [...new Set(artists.map(artist => {
+        const group = artistGroups.get(artist.key);
+        const key = group ? 'group:' + group.id : artist.key;
+        labels.set(key, group?.name || artist.name);
+        return key;
+      }))];
+      for (const key of track.keys) counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return {tracks, counts, labels, duration, playable, rules};
+  }
+
+  function metrics(order, model, includeDetails = false) {
+    const {tracks, counts, labels, rules, duration, playable} = model;
+    const length = order.length;
+    const first = new Map();
+    const last = new Map();
+    const shortest = new Map();
+    const adjacent = new Set();
+    const near = new Set();
+    let minimum = Infinity;
+    let minimumTime = Infinity;
+    let penalty = 0;
+    let misses = 0;
+    let totalPairs = 0;
+
+    function scoreGap(key, from, to, wraps) {
+      const steps = to.playIndex - from.playIndex + (wraps ? playable : 0);
+      const between = steps - 1;
+      const minutes = Math.max(0, to.start - from.end + (wraps ? duration : 0)) / 60000;
+      const value = rules.mode === 'minutes' ? minutes : between;
+      const avg = rules.mode === 'minutes' ? duration / playable / 60000 : 1;
+      const ideal = Math.max(0, (playable / counts.get(key) - 1) * avg);
+      const idealFloor = ideal * 0.85;
+      const desired = rules.gap;
+      const idealDeficit = Math.max(0, idealFloor - value) / Math.max(idealFloor, 1);
+      const targetDeficit = Math.max(0, desired - value) / Math.max(desired, 1);
+      penalty += idealDeficit ** 2 + 2 * targetDeficit ** 2;
+      if (value + 1e-8 < desired) misses++;
+      totalPairs++;
+
+      if (steps === 1) adjacent.add(from.index);
+      if (steps <= 5) near.add(from.index * length + to.index);
+      minimum = Math.min(minimum, between);
+      minimumTime = Math.min(minimumTime, minutes);
+
+      if (!includeDetails) return;
+      const previous = shortest.get(key);
+      if (!previous || value < previous.value || (value === previous.value && between < previous.between)) {
+        shortest.set(key, {key, label: labels.get(key), from: from.index, to: to.index,
+          between, minutes, value, count: counts.get(key), wraps});
+      }
+    }
+
+    let start = 0;
+    let playIndex = 0;
+    for (let index = 0; index < length; index++) {
+      const track = tracks[order[index]];
+      if (track.unavailable) continue;
+      const end = start + track.duration;
+      if (track.keys.length) {
+        const current = {index, playIndex, start, end};
+        for (const key of track.keys) {
+          if (last.has(key)) scoreGap(key, last.get(key), current, false);
+          else first.set(key, current);
+          last.set(key, current);
+        }
+      }
+      start = end;
+      playIndex++;
+    }
+    if (rules.loop) {
+      for (const [key, position] of first) {
+        if (counts.get(key) > 1) scoreGap(key, last.get(key), position, true);
+      }
+    }
+
+    const details = [...shortest.values()].sort((a, b) => a.value - b.value ||
+      a.between - b.between || a.label.localeCompare(b.label));
+    return {adjacent: adjacent.size, near: near.size, minimum, minimumTime, penalty, misses,
+      totalPairs, details};
+  }
+
+  function unitList(tracks, rules) {
+    const next = new Map(rules.links);
+    const tails = new Set(next.values());
+    const units = [];
+    let fixed = null;
+    for (let index = 0; index < tracks.length; index++) {
+      if (tails.has(index)) continue;
+      const unit = [index];
+      while (next.has(unit[unit.length - 1])) unit.push(next.get(unit[unit.length - 1]));
+      if (unit[0] === rules.pin) fixed = unit;
+      else units.push(unit);
+    }
+    return {units, fixed};
+  }
+
+  function lowestAdjacent(model) {
+    if (model.tracks.some(track => track.keys.length > 1)) return null;
+    const total = model.playable;
+    const max = Math.max(0, ...model.counts.values());
+    if (total < 2) return 0;
+    return Math.max(0, 2 * max - total - (model.rules.loop ? 0 : 1));
+  }
+
+  function bucketUnits(units, tracks, random) {
+    const buckets = new Map();
+    for (const unit of shuffle(units, random)) {
+      const key = tracks[unit[0]].keys[0] || 'entry:' + unit[0];
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(unit);
+    }
+    return [...buckets.values()].sort((a, b) => b.length - a.length);
+  }
+
+  // With one artist per track and no locked blocks, this attains the adjacency bound.
+  function spreadDominant(buckets, length, loop, random) {
+    const [main, ...rest] = buckets;
+    if (buckets.length < 2) return main || [];
+    if (main.length * 2 >= length) {
+      const separators = shuffle(rest.flat(), random);
+      const runs = separators.length + (loop ? 0 : 1);
+      const base = Math.floor(main.length / runs);
+      const extra = main.length % runs;
+      const longRuns = new Set(shuffle(Array.from({length: runs}, (_, i) => i), random).slice(0, extra));
+      if (base === 0) {
+        longRuns.clear();
+        const emptyEnd = random() < 0.5 ? 0 : runs - 1;
+        for (let i = 0; i < runs; i++) if (i !== emptyEnd) longRuns.add(i);
+      }
+      const result = [];
+      let at = 0;
+      for (let run = 0; run < runs; run++) {
+        const count = base + Number(longRuns.has(run));
+        for (let i = 0; i < count; i++) result.push(main[at++]);
+        if (run < separators.length) result.push(separators[run]);
+      }
+      return result;
+    }
+
+    const order = new Array(length);
+    let at = 0;
+    for (const unit of buckets.flat()) {
+      if (at >= length) at = 1;
+      order[at] = unit;
+      at += 2;
+    }
+    return order;
+  }
+
+  function rotate(units, start) {
+    return units.slice(start).concat(units.slice(0, start));
+  }
+
+  function generate(tracks, rules, seed, avoid = []) {
+    const random = randomFrom(seed);
+    const model = prepare(tracks, rules);
+    const {units, fixed} = unitList(tracks, rules);
+    const original = tracks.map((_, index) => index);
+    let best = null;
+    let alternate = null;
+    const avoided = avoid.join(',');
+    const better = (candidate, existing) => !existing ||
+      candidate.adjacent < existing.adjacent ||
+      (candidate.adjacent === existing.adjacent && candidate.penalty < existing.penalty - 1e-10);
+
+    function consider(order, forceStart = false) {
+      let arranged = order;
+      if (forceStart && fixed) {
+        const index = arranged.indexOf(fixed);
+        if (rules.loop) arranged = rotate(arranged, index);
+        else arranged = [fixed, ...arranged.filter(unit => unit !== fixed)];
+      } else if (forceStart && rules.loop && arranged.length) {
+        arranged = rotate(arranged, Math.floor(random() * arranged.length));
+      } else if (!forceStart && fixed) {
+        arranged = [fixed, ...order];
+      }
+      const positions = arranged.flat();
+      const score = metrics(positions, model);
+      const candidate = {...score, order: positions, units: arranged};
+      if (better(candidate, best)) best = candidate;
+      if (avoid.length && positions.join(',') !== avoided && better(candidate, alternate)) alternate = candidate;
+    }
+
+    const allUnits = fixed ? [fixed, ...units] : units;
+    if (allUnits.length) {
+      // Generate candidates from both a repeat-minimizing layout and independently offset artist groups.
+      const attempts = tracks.length > 3000 ? 6 : 12;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const activeUnits = allUnits.filter(unit => unit.some(index => !tracks[index].unavailable));
+        const skipped = allUnits.filter(unit => unit.every(index => tracks[index].unavailable));
+        const baseline = spreadDominant(bucketUnits(activeUnits, tracks, random), activeUnits.length, rules.loop, random);
+        consider([...baseline, ...skipped], true);
+        const buckets = bucketUnits(units, tracks, random);
+        const placements = [];
+        for (const bucket of buckets) {
+          const phase = random();
+          const step = 1 / bucket.length;
+          bucket.forEach((unit, i) => {
+            const position = (i * step + phase + random() * step * 0.3) % 1;
+            placements.push({unit, position});
+          });
+        }
+        placements.sort((a, b) => a.position - b.position);
+        consider(placements.map(entry => entry.unit));
+      }
+
+      consider(units);
+
+      // Score whole-playlist swaps. They can widen gaps without increasing adjacent repeats.
+      const locked = Number(Boolean(fixed));
+      if (allUnits.length - locked > 1) {
+        const trialCount = Math.min(350, Math.max(10, Math.floor(40000 / tracks.length)));
+        for (let i = 0; i < trialCount; i++) {
+          const trial = best.units.slice(locked);
+          const a = Math.floor(random() * trial.length);
+          let b = Math.floor(random() * (trial.length - 1));
+          if (b >= a) b++;
+          [trial[a], trial[b]] = [trial[b], trial[a]];
+          consider(trial);
+        }
+      }
+    }
+
+    if (alternate && best && best.order.join(',') === avoided && alternate.adjacent === best.adjacent) {
+      best = alternate;
+    }
+    const order = best?.order || original;
+    return {order, original: metrics(original, model, true), result: metrics(order, model, true),
+      minimumAdjacent: lowestAdjacent(model), artists: model.counts.size};
+  }
+
+  function measure(tracks, order, rules) {
+    if (!order.length) return metrics([], prepare([], rules), true);
+    // Reindex a subset so a copy's omitted tracks contribute neither time nor artist counts.
+    const subset = order.map(i => tracks[i]);
+    return metrics(subset.map((_, i) => i), prepare(subset, rules), true);
+  }
+
+  function planReorder(source, target) {
+    const keys = new Set(source);
+    if (source.length !== target.length || keys.size !== source.length ||
+        new Set(target).size !== target.length || target.some(key => !keys.has(key))) {
+      throw new Error('The preview does not contain every source entry exactly once.');
+    }
+    const order = source.slice();
+    const moves = [];
+    for (let to = 0; to < target.length; to++) {
+      if (order[to] === target[to]) continue;
+      const from = order.indexOf(target[to], to + 1);
+      let count = 1;
+      while (from + count < order.length && order[from + count] === target[to + count]) count++;
+      order.splice(to, 0, ...order.splice(from, count));
+      moves.push({range_start: from, insert_before: to, range_length: count});
+      to += count - 1;
+    }
+    return moves;
+  }
+
+  return {generate, measure, planReorder};
+})();
+  </script>
+
+  <script>
+"use strict";
+
+const CLIENT_ID = "a62a280f59fd41f2977cdf5429d1ff87";
+const REDIRECT_URI = "https://kosmosaik.github.io/FairShuffle/";
+const API_ROOT = 'https://api.spotify.com/v1';
+const SCOPES = ['playlist-read-private', 'playlist-read-collaborative', 'playlist-modify-private', 'playlist-modify-public'];
+const STORAGE_KEY = 'fairshuffle.oauth.';
+const PAGE_SIZE = 24;
+const $ = id => document.getElementById(id);
+const number = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
+const format = value => Number.isFinite(value) ? number.format(value) : '—';
+const identity = values => values.map((_, i) => i);
+
+let tokens = null;
+let profile = null;
+let playlistOptions = [];
+let session = null;
+let current = null;
+let previous = null;
+let partialCopy = null;
+let busy = '';
+let loadVersion = 0;
+let view = 'current';
+let trackPage = 0;
+let artistLimit = 12;
+let groupChoices = new Set();
+let nextGroupId = 1;
+let worker = null;
+const rules = {mode: 'tracks', gap: 4, loop: true, credits: false, groups: [], pin: null, links: []};
+
+function make(tag, className, value) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (value !== undefined) element.textContent = value;
+  return element;
+}
+
+function safeSpotifyUrl(kind, id) {
+  return typeof id === 'string' && /^[a-zA-Z0-9]+$/.test(id) ? 'https://open.spotify.com/' + kind + '/' + id : '';
+}
+
+function setStatus(message = '', options = {}) {
+  if (!message && partialCopy) {
+    copyStatus();
+    return;
+  }
+  $('statusBox').hidden = !message;
+  $('statusText').textContent = message;
+  $('statusText').classList.toggle('state-error', Boolean(options.error));
+  $('progressBar').hidden = !options.progress;
+  const pending = !options.progress && partialCopy;
+  const link = options.link || (pending ? safeSpotifyUrl('playlist', pending.id) : '');
+  const resume = options.resume || (pending && !pending.changed);
+  $('openResult').hidden = !link;
+  if (link) $('openResult').href = link;
+  $('resumeCopy').hidden = !resume;
+  $('dismissCopy').hidden = !pending;
+  $('statusActions').hidden = !link && !resume && !pending;
+  if (options.progress) {
+    $('progressBar').max = options.progress[1];
+    if (options.progress[0] === null) $('progressBar').removeAttribute('value');
+    else $('progressBar').value = options.progress[0];
+  }
+}
+
+function log(message) {
+  const list = $('logList');
+  list.prepend(make('li', '', message));
+  while (list.children.length > 30) list.lastElementChild.remove();
+  $('logDetails').hidden = false;
+}
+
+function setBusy(next) {
+  busy = next;
+  updateControls();
+}
+
+function selectedPreview() {
+  return view === 'previous' && previous ? previous : current;
+}
+
+function updateControls() {
+  const locked = Boolean(busy);
+  $('loginBtn').disabled = locked;
+  $('logoutBtn').disabled = locked;
+  $('demoBtn').disabled = locked;
+  $('playlistSelect').disabled = busy === 'save' || busy === 'account' || !playlistOptions.length;
+  $('loadBtn').disabled = locked || !$('playlistSelect').value;
+  $('rulesFields').disabled = locked;
+  $('rerollBtn').disabled = locked || !session?.tracks.length;
+  $('saveBtn').disabled = locked || !current?.order.length || Boolean(session?.demo || session?.stale);
+  $('resumeCopy').disabled = locked;
+  $('dismissCopy').disabled = locked;
+  for (const button of $('trackList').querySelectorAll('button')) button.disabled = locked;
+  for (const button of $('tabs').querySelectorAll('button')) button.disabled = busy === 'save' || busy === 'generate';
+}
+
+function storeTokens(data) {
+  if (!data.access_token) throw new Error('Spotify did not return an access token.');
+  tokens = {
+    access: data.access_token,
+    refresh: data.refresh_token || tokens?.refresh || null,
+    expires: Date.now() + (Number(data.expires_in) || 3600) * 1000
+  };
+  sessionStorage.setItem(STORAGE_KEY + 'tokens', JSON.stringify(tokens));
+}
+
+function forgetAuth() {
+  tokens = null;
+  try {
+    for (const key of ['tokens', 'verifier', 'state']) sessionStorage.removeItem(STORAGE_KEY + key);
+    for (const key of ['sp_token', 'sp_expires_at', 'sp_code_verifier']) sessionStorage.removeItem(key);
+  } catch {
+    // The sample playlist also works in previews that disable session storage.
+  }
+}
+
+function randomSecret() {
+  const bytes = crypto.getRandomValues(new Uint8Array(48));
+  return base64url(bytes);
+}
+
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function startLogin() {
+  if (busy) return;
+  setBusy('account');
+  try {
+    const deployed = new URL(REDIRECT_URI);
+    const deployedPaths = [deployed.pathname, new URL('index.html', deployed).pathname];
+    if (location.origin !== deployed.origin || !deployedPaths.includes(location.pathname)) {
+      throw new Error('Open the deployed FairShuffle page to connect Spotify. Local copies can run the demo.');
+    }
+    const verifier = randomSecret();
+    const state = randomSecret();
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    sessionStorage.setItem(STORAGE_KEY + 'verifier', verifier);
+    sessionStorage.setItem(STORAGE_KEY + 'state', state);
+    const params = new URLSearchParams({
+      response_type: 'code', client_id: CLIENT_ID, redirect_uri: REDIRECT_URI,
+      scope: SCOPES.join(' '), state, code_challenge_method: 'S256',
+      code_challenge: base64url(new Uint8Array(digest))
+    });
+    location.assign('https://accounts.spotify.com/authorize?' + params);
+  } catch (error) {
+    setStatus(error.message, {error: true});
+  } finally {
+    setBusy('');
+  }
+}
+
+async function timedFetch(url, options) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    return await fetch(url, {...options, signal: controller.signal});
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function tokenRequest(params) {
+  const response = await timedFetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({client_id: CLIENT_ID, ...params})
+  });
+  if (!response.ok) {
+    const error = new Error('Spotify could not verify your session. Connect Spotify again.');
+    error.status = response.status;
+    throw error;
+  }
+  storeTokens(await response.json());
+}
+
+async function completeLogin() {
+  const url = new URL(location.href);
+  const params = url.searchParams;
+  if (!params.has('code') && !params.has('error')) {
+    try {
+      tokens = JSON.parse(sessionStorage.getItem(STORAGE_KEY + 'tokens') || 'null');
+    } catch {
+      forgetAuth();
+    }
+    return Boolean(tokens?.access);
+  }
+  const code = params.get('code');
+  const error = params.get('error');
+  const state = params.get('state');
+  const verifier = sessionStorage.getItem(STORAGE_KEY + 'verifier');
+  const expected = sessionStorage.getItem(STORAGE_KEY + 'state');
+  for (const key of ['code', 'error', 'error_description', 'state']) params.delete(key);
+  history.replaceState(null, '', url);
+  forgetAuth();
+  if (!state || state !== expected || !verifier) throw new Error('Spotify sign-in could not be verified. Connect again.');
+  if (error || !code) throw new Error('Spotify access was declined. You can connect again when ready.');
+  await tokenRequest({grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI, code_verifier: verifier});
+  return true;
+}
+
+async function refreshAuth() {
+  if (!tokens?.refresh) throw new Error('Spotify sign-in expired. Disconnect and connect again.');
+  await tokenRequest({grant_type: 'refresh_token', refresh_token: tokens.refresh});
+}
+
+class SpotifyError extends Error {
+  constructor(message, status = 0, uncertain = false) {
+    super(message);
+    this.status = status;
+    this.uncertain = uncertain;
+  }
+}
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function api(path, {method = 'GET', body} = {}) {
+  if (!tokens?.access) throw new SpotifyError('Connect Spotify to continue.', 401);
+  if (Date.now() >= tokens.expires - 15000) await refreshAuth();
+  const url = path.startsWith('https://') ? path : API_ROOT + path;
+  const parsed = new URL(url);
+  if (parsed.origin !== 'https://api.spotify.com' || !parsed.pathname.startsWith('/v1/')) {
+    throw new SpotifyError('Spotify returned an invalid pagination link.');
+  }
+
+  let renewed = false;
+  let retries = 0;
+  while (true) {
+    let response;
+    try {
+      const headers = {Authorization: 'Bearer ' + tokens.access};
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      response = await timedFetch(url, {method, headers, cache: 'no-store',
+        body: body === undefined ? undefined : JSON.stringify(body)});
+    } catch {
+      if (method === 'GET' && retries++ < 2) {
+        await delay(350 * retries);
+        continue;
+      }
+      throw new SpotifyError('The connection to Spotify was interrupted.', 0, method !== 'GET');
+    }
+
+    if (response.status === 401 && !renewed && tokens.refresh) {
+      await refreshAuth();
+      renewed = true;
+      continue;
+    }
+    if (response.status === 429) {
+      const problem = await response.json().catch(() => ({}));
+      if (problem.error?.reason === 'QUOTA_EXCEEDED') {
+        throw new SpotifyError('This app has reached its Spotify API quota. Try again after the quota resets.', 429);
+      }
+      const header = response.headers.get('Retry-After');
+      const seconds = header === null ? 2 : Math.max(1, Number(header) || 2);
+      if (retries++ < 3 && seconds <= 60) {
+        log('Spotify rate limit. Retrying in ' + seconds + ' seconds.');
+        await delay(seconds * 1000);
+        continue;
+      }
+      throw new SpotifyError('Spotify is rate limiting this app. Try again in about ' + Math.ceil(seconds) + ' seconds.', 429);
+    }
+    if (response.status >= 500 && method === 'GET' && retries++ < 2) {
+      await delay(400 * retries);
+      continue;
+    }
+    if (!response.ok) {
+      const problem = await response.json().catch(() => ({}));
+      const messages = {
+        401: 'Spotify sign-in expired. Disconnect and connect again.',
+        403: 'Spotify denied access. Check the playlist permissions and the app’s Spotify access tier.',
+        404: 'Spotify could not find or grant access to this playlist.'
+      };
+      throw new SpotifyError(messages[response.status] || problem.error?.message ||
+        'Spotify could not complete the request (' + response.status + ').',
+        response.status, method !== 'GET' && response.status >= 500);
+    }
+    if (response.status === 204) return null;
+    try {
+      return await response.json();
+    } catch {
+      throw new SpotifyError('Spotify returned an unreadable response.', response.status, method !== 'GET');
+    }
+  }
+}
+
+function playlistPath(id) {
+  return '/playlists/' + encodeURIComponent(id);
+}
+
+function playlistVersion(id) {
+  // Avoid a cached version check before a position-based write.
+  return api(playlistPath(id) + '?fields=id,name,owner(id),collaborative,snapshot_id');
+}
+
+async function fetchEntries(id, onPage = () => {}) {
+  const items = [];
+  let path = playlistPath(id) + '/items?limit=50&additional_types=track,episode';
+  const pages = new Set();
+  while (path) {
+    if (pages.has(path)) throw new Error('Spotify returned a repeated playlist page. Load the playlist again.');
+    pages.add(path);
+    const page = await api(path);
+    if (!Array.isArray(page?.items)) throw new Error('Spotify did not return readable playlist items.');
+    items.push(...page.items);
+    onPage(items.length, page.total);
+    path = page.next;
+    if (!path && Number.isInteger(page.total) && page.total !== items.length) {
+      throw new Error('The complete playlist could not be read. Load it again.');
+    }
+  }
+  return items;
+}
+
+async function readStablePlaylist(id, onPage) {
+  const before = await playlistVersion(id);
+  if (!before?.snapshot_id) throw new Error('Spotify did not provide the playlist version.');
+  const raw = await fetchEntries(id, onPage);
+  const after = await playlistVersion(id);
+  if (before.snapshot_id !== after?.snapshot_id) {
+    throw new Error('The playlist changed while loading. Load it again to get the current order.');
+  }
+  return {meta: {...before, ...after}, raw};
+}
+
+const nameKey = name => String(name || '').normalize('NFKC').trim().toLowerCase();
+function normalizeEntries(items) {
+  const known = new Map();
+  for (const entry of items) {
+    const raw = entry?.item ?? entry?.track;
+    for (const artist of raw?.artists || []) {
+      if (!artist.id || !artist.name) continue;
+      const key = nameKey(artist.name);
+      if (!known.has(key)) known.set(key, new Set());
+      known.get(key).add(artist.id);
+    }
+  }
+  return items.map((entry, index) => {
+    const raw = entry?.item ?? entry?.track;
+    const uri = raw?.uri || '';
+    const local = Boolean(entry?.is_local || raw?.is_local || uri.startsWith('spotify:local:'));
+    const episode = raw?.type === 'episode' || uri.startsWith('spotify:episode:');
+    const unavailable = !raw || (!uri && !local) || raw.is_playable === false || Boolean(raw.restrictions?.reason);
+    const duration = Number.isFinite(raw?.duration_ms) ? Math.max(0, raw.duration_ms) : 0;
+    const artists = unavailable ? [] : (raw?.artists || []).filter(artist => artist?.name || artist?.id).map(artist => {
+      const ids = known.get(nameKey(artist.name));
+      const inferred = ids?.size === 1 ? [...ids][0] : null;
+      const key = artist.id || inferred;
+      return {key: key ? 'artist:' + key : 'name:' + nameKey(artist.name), name: artist.name || 'Unknown artist'};
+    });
+    const kind = episode ? 'episode' : 'track';
+    const originalUri = raw?.linked_from?.uri || uri;
+    const copyable = !local && !unavailable && /^spotify:(track|episode):[a-zA-Z0-9]+$/.test(originalUri);
+    const normalized = {entry: index, uri: originalUri, displayedUri: uri, copyable, local, unavailable, episode,
+      duration, artists, name: raw?.name || 'Unavailable playlist entry',
+      link: !local && !unavailable ? safeSpotifyUrl(kind, raw?.id || uri.slice(uri.lastIndexOf(':') + 1)) : '',
+      creator: raw?.show?.name || ''};
+    normalized.signature = entrySignature(entry, normalized);
+    return normalized;
+  });
+}
+
+async function loadPlaylists(selected = '') {
+  let path = '/me/playlists?limit=50';
+  const found = [];
+  const seen = new Set();
+  while (path) {
+    if (seen.has(path)) throw new Error('Spotify returned a repeated list page. Reconnect and try again.');
+    seen.add(path);
+    const page = await api(path);
+    found.push(...page.items.filter(item => item?.id));
+    path = page.next;
+  }
+  playlistOptions = found.sort((a, b) => a.name.localeCompare(b.name));
+  const select = $('playlistSelect');
+  select.replaceChildren();
+  const placeholder = make('option', '', found.length ? 'Select a playlist' : 'No playlists found');
+  placeholder.value = '';
+  select.append(placeholder);
+  for (const item of playlistOptions) {
+    const total = item.items?.total ?? item.tracks?.total;
+    const details = Number.isInteger(total) ? ' · ' + total + ' entries' : '';
+    const option = make('option', '', item.name + details);
+    option.value = item.id;
+    select.append(option);
+  }
+  select.value = playlistOptions.some(item => item.id === selected) ? selected : '';
+  updateControls();
+}
+
+function showAccount() {
+  $('accountLabel').hidden = !profile;
+  $('accountLabel').textContent = profile ? 'Spotify · ' + (profile.display_name || profile.id) : '';
+  $('loginBtn').hidden = Boolean(profile);
+  $('logoutBtn').hidden = !profile;
+  $('offlineSource').hidden = Boolean(profile);
+  $('playlistSource').hidden = !profile;
+}
+
+function clearPreview() {
+  session = null;
+  current = null;
+  previous = null;
+  view = 'current';
+  $('rulesCard').hidden = true;
+  $('tracksCard').hidden = true;
+  $('previewCard').hidden = true;
+  $('placeholder').hidden = false;
+  $('sourceNote').hidden = true;
+  $('emptyTitle').textContent = 'Your shuffle preview';
+  $('emptyCopy').textContent = 'Load a playlist to see its closest artist repeats and how much room a shuffle adds.';
+  $('trackSearch').value = '';
+  trackPage = 0;
+}
+
+function setupSession(id, meta, tracks, demo = false) {
+  rules.pin = null;
+  rules.links = [];
+  rules.groups = [];
+  session = {id, meta, tracks, demo, snapshot: meta.snapshot_id, sourceOrder: identity(tracks), stale: false};
+  $('sourceNote').hidden = false;
+  const unavailable = tracks.filter(track => track.unavailable).length;
+  const local = tracks.filter(track => track.local).length;
+  const nonMusic = tracks.filter(track => track.episode).length;
+  const notes = [];
+  if (unavailable) notes.push(unavailable + ' unavailable');
+  if (local) notes.push(local + ' local');
+  if (nonMusic) notes.push(nonMusic + ' episode' + (nonMusic === 1 ? '' : 's'));
+  $('sourceNote').textContent = meta.name + ' · ' + tracks.length + ' playlist entries' + (notes.length ? ' · ' + notes.join(' · ') : '');
+}
+
+async function loadSelected() {
+  if (busy) return;
+  const id = $('playlistSelect').value;
+  if (!id) return;
+  const stamp = ++loadVersion;
+  clearPreview();
+  setBusy('load');
+  setStatus('Loading playlist…', {progress: [null, 100]});
+  try {
+    const {meta, raw} = await readStablePlaylist(id, (count, total) => {
+      if (stamp !== loadVersion) throw new Error('Playlist selection changed.');
+      setStatus('Reading playlist · ' + count + (total ? ' of ' + total : '') + ' entries',
+        {progress: total ? [count, total] : [null, 100]});
+    });
+    if (stamp !== loadVersion || $('playlistSelect').value !== id) return;
+    setupSession(id, meta, normalizeEntries(raw));
+    if (raw.length) await generate();
+    else {
+      $('emptyTitle').textContent = 'This playlist is empty';
+      $('emptyCopy').textContent = 'Choose a playlist that has tracks to shuffle.';
+      setStatus();
+    }
+  } catch (error) {
+    if (stamp === loadVersion) setStatus(error.message, {error: true});
+  } finally {
+    setBusy('');
+  }
+}
+
+function sampleTracks() {
+  const acts = [
+    ['ash', 'Ashen Coast', ['Breakwater', 'The Last Lighthouse', 'Shelter Line', 'Coal Signal', 'Ebb Tide', 'Harbour Hymn', 'We Sleep Below']],
+    ['hollow', 'Hollow Pines', ['Static Bloom', 'The Old Road', 'Northbound', 'Frostline', 'Whiteout']],
+    ['fen', 'The Lantern Fen', ['A Light in the Fen', 'What the Water Kept', 'Black Reeds', 'Dusk Birds']],
+    ['cirrus', 'Cirrus Forge', ['The Weather Engine', 'Weathering Steel', 'Pressure Drop']],
+    ['ember', 'Ember Veil', ['Pale Fire', 'Driftwood']],
+    ['grey', 'Grey Meridian', ['Night Map', 'Seventeen Miles']],
+    ['vale', 'Quiet Vale', ['Oxbow']]
+  ];
+  return normalizeEntries(acts.flatMap(([id, name, titles], act) => titles.map((title, i) => ({
+    item: {type: 'track', uri: 'spotify:track:demo' + act + 'x' + i, name: title,
+      artists: i === 1 && act === 0 ? [{id, name}, {id: 'hollow', name: 'Hollow Pines'}] : [{id, name}],
+      duration_ms: (160 + (act * 71 + i * 87) % 450) * 1000}
+  })))).map(track => ({...track, link: ''}));
+}
+
+async function loadDemo() {
+  if (busy) return;
+  clearPreview();
+  setupSession('demo', {name: 'Northbound Radio', snapshot_id: 'sample'}, sampleTracks(), true);
+  await generate();
+}
+
+function calculate(tracks, config, seed, avoid) {
+  if (!worker) {
+    try {
+      const source = $('engineSource').textContent + '\nself.onmessage = ({data}) => { try { self.postMessage({ result: FairEngine.generate(...data) }); } catch (error) { self.postMessage({ error: error.message }); } };';
+      const url = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
+      try {
+        worker = new Worker(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      return Promise.resolve(FairEngine.generate(tracks, config, seed, avoid));
+    }
+  }
+  return new Promise((resolve, reject) => {
+    worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data.result);
+    worker.onerror = () => {
+      worker.terminate();
+      worker = null;
+      try {
+        resolve(FairEngine.generate(tracks, config, seed, avoid));
+      } catch (error) {
+        reject(error);
+      }
+    };
+    worker.postMessage([tracks, config, seed, avoid]);
+  });
+}
+
+async function generate(again = false, keepTab = false) {
+  if (!session?.tracks.length) return;
+  const loadingSession = session;
+  const old = again ? selectedPreview() : null;
+  setBusy('generate');
+  setStatus('Finding a playlist order…', {progress: [null, 100]});
+  try {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const output = await calculate(session.tracks, rules, seed, old?.order || []);
+    if (session !== loadingSession) return;
+    current = output;
+    previous = old;
+    if (!keepTab || view !== 'original') view = 'current';
+    trackPage = 0;
+    artistLimit = 12;
+    $('placeholder').hidden = true;
+    $('rulesCard').hidden = false;
+    $('tracksCard').hidden = false;
+    $('previewCard').hidden = false;
+    renderRules();
+    renderPreview();
+    if (again && old && old.order.every((entry, i) => output.order[i] === entry)) {
+      setStatus('The current rules produced the same order. You can adjust the rules to give the shuffle more room.');
+    } else {
+      setStatus();
+    }
+  } catch (error) {
+    current = null;
+    previous = null;
+    $('previewCard').hidden = true;
+    $('tracksCard').hidden = true;
+    $('placeholder').hidden = false;
+    setStatus(error.message, {error: true});
+  } finally {
+    setBusy('');
+  }
+}
+
+function renderRules() {
+  const groups = $('groupsList');
+  const locks = $('lockList');
+  groups.replaceChildren();
+  locks.replaceChildren();
+
+  function appendRemoval(list, description, name, remove) {
+    const row = make('li');
+    const button = make('button', 'quiet compact', 'Remove');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Remove ' + name);
+    button.addEventListener('click', () => {
+      if (busy) return;
+      remove();
+      generate(false, true);
+    });
+    row.append(make('span', '', description), button);
+    list.append(row);
+  }
+
+  for (const group of rules.groups) {
+    appendRemoval(groups, group.name + ' · ' + group.names.join(', '), group.name, () => {
+      rules.groups = rules.groups.filter(candidate => candidate.id !== group.id);
+    });
+  }
+  if (rules.pin !== null) {
+    const title = session.tracks[rules.pin].name;
+    appendRemoval(locks, 'Opener · ' + title, 'opener ' + title, () => { rules.pin = null; });
+  }
+  for (const [from, to] of rules.links) {
+    const name = session.tracks[from].name + ' → ' + session.tracks[to].name;
+    appendRemoval(locks, 'Together · ' + name, 'link ' + name, () => {
+      rules.links = rules.links.filter(([index]) => index !== from);
+    });
+  }
+}
+
+function gapDisplay(value) {
+  return Number.isFinite(value) ? format(value) + (rules.mode === 'minutes' ? ' min' : '') : '—';
+}
+
+function renderPreview() {
+  const data = selectedPreview();
+  if (!data || !session) return;
+  const {original, result} = data;
+  const source = session.tracks;
+  const creditLabel = data.artists === 1 ? 'artist' : 'artists';
+  $('previewSubtitle').textContent = session.meta.name + ' · ' + source.length + ' entries · ' +
+    data.artists + ' ' + creditLabel + ' · Original → ' + (view === 'previous' ? 'Previous' : 'Shuffled');
+  const byTime = rules.mode === 'minutes';
+  const display = gapDisplay;
+  const cards = [
+    {label: 'Back-to-back pairs', before: original.adjacent, after: result.adjacent, lowerBetter: true, display: format},
+    {label: 'Repeats within 5 tracks', before: original.near, after: result.near, lowerBetter: true, display: format},
+    {label: byTime ? 'Shortest gap in minutes' : 'Fewest songs in between',
+      before: byTime ? original.minimumTime : original.minimum, after: byTime ? result.minimumTime : result.minimum,
+      lowerBetter: false, display}
+  ];
+  $('metricTiles').replaceChildren(...cards.map(metric => {
+    const card = make('div', 'metric');
+    const comparison = make('div', 'comparison');
+    const direction = (metric.after - metric.before) * (metric.lowerBetter ? -1 : 1);
+    comparison.append(make('span', 'before', metric.display(metric.before)),
+      make('span', 'before', '→'), make('strong', 'current' + (direction > 0 ? ' better' : direction < 0 ? ' worse' : ''),
+        metric.display(metric.after)));
+    card.append(make('p', '', metric.label), comparison);
+    return card;
+  }));
+
+  const notes = [];
+  if (data.minimumAdjacent > 0) {
+    notes.push('This mix forces at least ' + data.minimumAdjacent + ' back-to-back ' +
+      (data.minimumAdjacent === 1 ? 'pair' : 'pairs') + (rules.loop ? ' with the loop included.' : ' in one pass.'));
+  }
+  if (result.misses) {
+    const units = byTime ? ' minutes' : ' songs in between';
+    notes.push(result.misses + ' of ' + result.totalPairs + ' artist gaps fall below the target of ' + rules.gap + units + '.');
+  }
+  if (byTime && source.some(track => !track.unavailable && !track.duration)) notes.push('Entries without a known duration count as zero minutes.');
+  if (source.some(track => track.unavailable)) notes.push('Unavailable entries stay in the playlist and are excluded from spacing calculations.');
+  $('ruleResult').textContent = notes.join(' ');
+  renderArtistDetails(original, result);
+  renderTracks();
+}
+
+function renderArtistDetails(original, result) {
+  const cutoff = Math.min(artistLimit, result.details.length);
+  $('detailsNote').textContent = result.details.length
+    ? 'Sorted by the tightest gap in the selected shuffle. ' +
+        (rules.mode === 'minutes' ? 'Values show minutes between tracks.' : 'Values show the number of songs in between.')
+    : 'This order has no repeated credited artists under the current rules.';
+  $('spacingTable').hidden = !result.details.length;
+  const originalByKey = new Map(original.details.map(row => [row.key, row]));
+  $('spacingRows').replaceChildren(...result.details.slice(0, cutoff).map(item => {
+    const row = make('tr');
+    const old = originalByKey.get(item.key);
+    const artist = make('td', '', item.label + ' · ' + item.count);
+    const positions = (item.from + 1) + ' → ' + (item.to + 1) + (item.wraps ? ' · loop' : '');
+    row.append(artist, make('td', '', gapDisplay(old?.value)), make('td', '', gapDisplay(item.value)),
+      make('td', '', positions));
+    return row;
+  }));
+  $('moreArtists').hidden = cutoff === result.details.length;
+  $('moreArtists').textContent = 'Show more artists (' + cutoff + ' of ' + result.details.length + ')';
+}
+
+function renderTracks() {
+  if (!session || !current) return;
+  const inOriginal = view === 'original';
+  const shown = inOriginal ? identity(session.tracks) : selectedPreview().order;
+  $('originalTab').setAttribute('aria-pressed', String(inOriginal));
+  $('resultTab').setAttribute('aria-pressed', String(view === 'current'));
+  $('previousTab').setAttribute('aria-pressed', String(view === 'previous'));
+  $('previousTab').hidden = !previous;
+  $('tabHint').textContent = inOriginal ? 'Pin the opener or link a track to the next entry in the original order.' :
+    'This is the order that will be saved.' + (view === 'previous' ? ' You’re viewing the previous shuffle.' : '');
+  const query = nameKey($('trackSearch').value);
+  const items = shown.map((entry, position) => ({track: session.tracks[entry], position}))
+    .filter(({track}) => !query || nameKey(track.name + ' ' +
+      track.artists.map(artist => artist.name).join(' ') + ' ' + track.creator).includes(query));
+  const pages = Math.ceil(items.length / PAGE_SIZE);
+  trackPage = Math.min(trackPage, Math.max(0, pages - 1));
+  const start = trackPage * PAGE_SIZE;
+  const end = Math.min(items.length, start + PAGE_SIZE);
+  const links = new Map(rules.links);
+  const linkedAfter = new Set(links.values());
+  $('trackList').replaceChildren(...items.slice(start, end).map(({track, position}) => {
+    const li = make('li', 'track');
+    li.value = position + 1;
+    const main = make('div');
+    const heading = make(track.link ? 'a' : 'span', 'track-title', track.name);
+    if (track.link) {
+      heading.href = track.link;
+      heading.target = '_blank';
+      heading.rel = 'noopener';
+    }
+    const descriptive = [
+      track.artists.map(artist => artist.name).join(', ') || track.creator || '',
+      track.episode ? 'Episode' : '', track.local ? 'Local file' : '',
+      track.unavailable ? 'Unavailable' : '',
+      rules.pin === track.entry ? 'Pinned opener' : '',
+      !inOriginal && (links.has(track.entry) || linkedAfter.has(track.entry)) ? 'Linked' : ''
+    ].filter(Boolean);
+    main.append(heading, make('span', 'track-artist', descriptive.join(' · ') || 'Uncredited'));
+    const positionNumber = make('span', 'track-number', position + 1);
+    positionNumber.setAttribute('aria-hidden', 'true');
+    li.append(positionNumber, main);
+    if (inOriginal) {
+      const actions = make('div', 'row track-actions');
+      const pinned = rules.pin === track.entry;
+      const linked = links.has(track.entry);
+      const pin = make('button', 'quiet compact', pinned ? 'Unpin' : 'Pin first');
+      pin.type = 'button';
+      pin.setAttribute('aria-pressed', String(pinned));
+      pin.setAttribute('aria-label', (pinned ? 'Unpin ' : 'Pin first: ') + track.name);
+      pin.addEventListener('click', () => changePin(track.entry));
+      actions.append(pin);
+      if (track.entry + 1 < session.tracks.length) {
+        const link = make('button', 'quiet compact', linked ? 'Unlink' : 'Link next');
+        link.type = 'button';
+        link.setAttribute('aria-pressed', String(linked));
+        link.setAttribute('aria-label', (linked ? 'Unlink next: ' : 'Link next: ') + track.name);
+        link.addEventListener('click', () => changeLink(track.entry));
+        actions.append(link);
+      }
+      li.append(actions);
+    }
+    return li;
+  }));
+  $('trackRange').textContent = items.length ? (start + 1) + '–' + end + ' of ' + items.length +
+    (query ? ' matches' : ' entries') : 'No matching tracks';
+  $('prevPage').disabled = trackPage === 0;
+  $('nextPage').disabled = trackPage + 1 >= pages;
+  updateControls();
+}
+
+function changePin(index) {
+  if (busy) return;
+  if (rules.pin === index) {
+    rules.pin = null;
+  } else {
+    let first = index;
+    const before = new Map(rules.links.map(([from, to]) => [to, from]));
+    while (before.has(first)) first = before.get(first);
+    rules.pin = first;
+  }
+  generate(false, true);
+}
+
+function changeLink(index) {
+  if (busy) return;
+  if (rules.links.some(([from]) => from === index)) {
+    rules.links = rules.links.filter(([from]) => from !== index);
+  } else {
+    rules.links.push([index, index + 1]);
+    if (rules.pin === index + 1) {
+      let first = index;
+      const before = new Map(rules.links.map(([from, to]) => [to, from]));
+      while (before.has(first)) first = before.get(first);
+      rules.pin = first;
+    }
+  }
+  generate(false, true);
+}
+
+function availableArtists() {
+  const assigned = new Set(rules.groups.flatMap(group => group.keys));
+  const choices = new Map();
+  for (const track of session.tracks) {
+    for (const artist of track.artists) if (!assigned.has(artist.key)) choices.set(artist.key, artist.name);
+  }
+  return [...choices].sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+function renderGroupList() {
+  const query = nameKey($('artistSearch').value);
+  const artists = availableArtists().filter(([, name]) => !query || nameKey(name).includes(query));
+  $('artistList').replaceChildren(...artists.slice(0, 100).map(([key, name]) => {
+    const label = make('label', 'check');
+    const input = make('input');
+    input.type = 'checkbox';
+    input.checked = groupChoices.has(key);
+    input.addEventListener('change', () => {
+      if (input.checked) groupChoices.add(key);
+      else groupChoices.delete(key);
+      updateGroupSelection();
+    });
+    label.append(input, make('span', '', name));
+    return label;
+  }));
+  if (!artists.length) $('artistList').append(make('p', 'small muted', 'No ungrouped artists match.'));
+  if (artists.length > 100) $('artistList').append(make('p', 'small muted', 'Filter to find more artists.'));
+  updateGroupSelection();
+}
+
+function updateGroupSelection() {
+  $('groupSelection').textContent = groupChoices.size + ' selected · choose at least two';
+  $('saveGroup').disabled = groupChoices.size < 2;
+}
+
+function editGroup() {
+  if (busy || !session) return;
+  groupChoices = new Set();
+  $('groupForm').reset();
+  renderGroupList();
+  $('groupDialog').showModal();
+  $('groupName').focus();
+}
+
+function saveGroup(event) {
+  event.preventDefault();
+  const name = $('groupName').value.trim();
+  if (!name || groupChoices.size < 2 || busy) return;
+  const artists = new Map(availableArtists());
+  const keys = [...groupChoices];
+  rules.groups.push({id: nextGroupId++, keys, name, names: keys.map(key => artists.get(key))});
+  $('groupDialog').close();
+  generate(false, true);
+}
+
+let pendingSave = null;
+
+function canOverwrite(source) {
+  return Boolean(profile?.id && (source.meta.owner?.id === profile.id || source.meta.collaborative === true));
+}
+
+function showSaveDialog() {
+  const preview = selectedPreview();
+  if (busy || !session || session.demo || session.stale || !preview?.order.length) return;
+  const source = session;
+  const target = preview.order.slice();
+  const copyOrder = target.filter(index => source.tracks[index].copyable);
+  const input = $('copyName');
+  input.value = ('Fair Shuffle — ' + source.meta.name).slice(0, 100);
+  const movePlan = FairEngine.planReorder(source.sourceOrder, target);
+  pendingSave = {source, snapshot: source.snapshot, target, movePlan,
+    copy: copyOrder.map(index => source.tracks[index])};
+  $('saveSource').textContent = source.meta.name + ' · ' + target.length + ' entries' +
+    (view === 'previous' ? ' · Previous shuffle' : '');
+  $('overwriteBtn').disabled = !canOverwrite(source) || !movePlan.length;
+  $('overwriteNote').textContent = !canOverwrite(source) ? 'Available to playlist owners and collaborators.' :
+    movePlan.length ? movePlan.length + ' reorder ' + (movePlan.length === 1 ? 'move' : 'moves') + ' on Spotify.' :
+      'Spotify already has this order.';
+  $('copyBtn').disabled = !copyOrder.length || Boolean(partialCopy);
+  const omitted = target.length - copyOrder.length;
+  let copyNote = copyOrder.length ? copyOrder.length + ' entries will be copied.' : 'There are no copyable entries.';
+  if (omitted) {
+    copyNote += ' ' + omitted + ' local or unavailable ' + (omitted === 1 ? 'entry will be omitted.' : 'entries will be omitted.');
+    if (copyOrder.length) {
+      const copyStats = FairEngine.measure(source.tracks, copyOrder, rules);
+      copyNote += ' The copy has ' + copyStats.adjacent + ' back-to-back ' +
+        (copyStats.adjacent === 1 ? 'pair.' : 'pairs.');
+    }
+  }
+  if (partialCopy) copyNote += ' Resume or dismiss the unfinished copy first.';
+  $('copyNote').textContent = copyNote;
+  $('saveDialog').showModal();
+}
+
+async function ensureVersion(source, expected) {
+  const live = await playlistVersion(source.id);
+  if (!live?.snapshot_id || live.snapshot_id !== expected) {
+    source.stale = true;
+    throw new Error('The Spotify playlist changed. Load it again before saving this order.');
+  }
+  return live;
+}
+
+function entrySignature(entry, normalized) {
+  return JSON.stringify([normalized.uri || normalized.name, normalized.local,
+    entry?.added_at ?? null, entry?.added_by?.id ?? null]);
+}
+
+async function overwriteOrder(job) {
+  const {source, target, movePlan} = job;
+  let snapshot = job.snapshot;
+  let attempted = 0;
+  try {
+    for (let i = 0; i < movePlan.length; i++) {
+      setStatus('Reordering ' + source.meta.name + ' · move ' + (i + 1) + ' of ' + movePlan.length,
+        {progress: [i, movePlan.length]});
+      await ensureVersion(source, snapshot);
+      attempted++;
+      const response = await api(playlistPath(source.id) + '/items', {
+        method: 'PUT', body: {...movePlan[i], snapshot_id: snapshot}
+      });
+      if (!response?.snapshot_id) throw new Error('Spotify did not confirm the reorder move.');
+      snapshot = response.snapshot_id;
+    }
+    setStatus('Verifying the saved order…', {progress: [null, 100]});
+    const {meta, raw} = await readStablePlaylist(source.id);
+    const updated = normalizeEntries(raw);
+    if (meta.snapshot_id !== snapshot || updated.length !== target.length ||
+        target.some((index, i) => source.tracks[index].signature !== entrySignature(raw[i], updated[i]))) {
+      throw new Error('Spotify’s current order differs from the preview.');
+    }
+    source.snapshot = snapshot;
+    source.sourceOrder = target;
+    const message = 'Order saved in ' + source.meta.name + '. Turn off Spotify Shuffle to hear this order.';
+    setStatus(message, {link: safeSpotifyUrl('playlist', source.id)});
+    log('Verified in-place reorder · ' + target.length + ' playlist entries.');
+  } catch (error) {
+    if (attempted) {
+      source.stale = true;
+      throw new Error(error.message + ' Some moves may have been applied. Load the playlist again to see the current order.');
+    }
+    throw error;
+  }
+}
+
+function copyStatus(message = '') {
+  if (!partialCopy) return;
+  setStatus(message || 'The copy is unfinished. Resume to check which entries Spotify received.', {
+    error: true, resume: !partialCopy.changed, link: safeSpotifyUrl('playlist', partialCopy.id)
+  });
+}
+
+function checkCopyPrefix(raw, tracks) {
+  if (raw.length > tracks.length) return false;
+  return raw.every((entry, i) => {
+    const item = entry?.item ?? entry?.track;
+    const uri = item?.linked_from?.uri || item?.uri;
+    return Boolean(uri && [tracks[i].uri, tracks[i].displayedUri].includes(uri));
+  });
+}
+
+async function writeCopy(job, resume) {
+  if (resume) {
+    setStatus('Checking progress in ' + job.name + '…', {progress: [null, 100]});
+    const {raw} = await readStablePlaylist(job.id);
+    if (!checkCopyPrefix(raw, job.tracks)) {
+      job.changed = true;
+      throw new Error('This copy was edited in Spotify. Open it to review the current order.');
+    }
+    job.confirmed = raw.length;
+  }
+
+  while (job.confirmed < job.tracks.length) {
+    const from = job.confirmed;
+    const count = job.tracks.length;
+    const batch = job.tracks.slice(from, from + 100);
+    setStatus('Saving ' + job.name + ' · ' + from + ' of ' + count + ' entries', {progress: [from, count]});
+    await api(playlistPath(job.id) + '/items', {method: 'POST', body: {uris: batch.map(track => track.uri)}});
+    job.confirmed += batch.length;
+  }
+
+  setStatus('Verifying the copy in Spotify…', {progress: [null, 100]});
+  const {raw} = await readStablePlaylist(job.id);
+  if (!checkCopyPrefix(raw, job.tracks) || raw.length !== job.tracks.length) {
+    job.changed = raw.length > 0 && !checkCopyPrefix(raw, job.tracks);
+    throw new Error('Spotify’s copy differs from the preview.');
+  }
+
+  partialCopy = null;
+  try {
+    await loadPlaylists($('playlistSelect').value);
+  } catch (error) {
+    log('The copy is saved. The playlist menu could not refresh · ' + error.message);
+  }
+  setStatus('Created ' + job.name + ' with ' + job.tracks.length +
+    ' entries. Turn off Spotify Shuffle to hear this order.', {link: safeSpotifyUrl('playlist', job.id)});
+  log('Verified private copy · ' + job.tracks.length + ' playlist entries.');
+}
+
+async function createCopy(job, name) {
+  await ensureVersion(job.source, job.snapshot);
+  setStatus('Creating a private playlist…', {progress: [null, 100]});
+  let created;
+  try {
+    created = await api('/me/playlists', {
+      method: 'POST', body: {name, public: false, description: 'Artist spacing arranged with FairShuffle.'}
+    });
+  } catch (error) {
+    if (error.uncertain) {
+      throw new Error(error.message + ' Check your Spotify library for a playlist named ' + name + ' before trying again.');
+    }
+    throw error;
+  }
+  if (!created?.id) throw new Error('Spotify did not return the new playlist ID. Check your Spotify library before trying again.');
+  partialCopy = {id: created.id, name: created.name || name, tracks: job.copy, confirmed: 0, changed: false};
+  await writeCopy(partialCopy, false);
+}
+
+async function saveChoice(overwrite) {
+  const job = pendingSave;
+  const button = $(overwrite ? 'overwriteBtn' : 'copyBtn');
+  if (busy || button.disabled || !job || session !== job.source || session.stale) return;
+  const name = $('copyName').value.trim() || ('Fair Shuffle — ' + job.source.meta.name).slice(0, 100);
+  setBusy('save');
+  $('saveDialog').close();
+  try {
+    if (overwrite) await overwriteOrder(job);
+    else await createCopy(job, name);
+  } catch (error) {
+    log(error.message);
+    if (!overwrite && partialCopy) copyStatus(error.message + (partialCopy.changed ? '' : ' You can review or resume the copy.'));
+    else setStatus(error.message, {error: true});
+  } finally {
+    pendingSave = null;
+    setBusy('');
+    $('statusBox').focus({preventScroll: true});
+  }
+}
+
+async function resumeCopy() {
+  if (busy || !partialCopy || partialCopy.changed) return;
+  setBusy('save');
+  try {
+    await writeCopy(partialCopy, true);
+  } catch (error) {
+    log(error.message);
+    copyStatus(error.message);
+  } finally {
+    setBusy('');
+    $('statusBox').focus({preventScroll: true});
+  }
+}
+
+function updateRule() {
+  if (!session || busy) return;
+  const mode = $('spacingMode').value;
+  if (mode !== rules.mode) $('gapInput').value = mode === 'minutes' ? '15' : '4';
+  rules.mode = mode;
+  $('gapLabel').textContent = mode === 'minutes' ? 'Target minutes' : 'Target songs';
+  const limit = mode === 'minutes' ? 240 : 100;
+  $('gapInput').max = limit;
+  rules.gap = Math.max(0, Math.min(limit, Math.round(Number($('gapInput').value) || 0)));
+  $('gapInput').value = rules.gap;
+  rules.loop = $('loopRule').checked;
+  rules.credits = $('creditRule').checked;
+  generate(false, true);
+}
+
+function selectView(next) {
+  if (!current || (next === 'previous' && !previous) || busy) return;
+  view = next;
+  trackPage = 0;
+  artistLimit = 12;
+  renderPreview();
+}
+
+$('loginBtn').addEventListener('click', startLogin);
+$('logoutBtn').addEventListener('click', () => {
+  if (busy) return;
+  forgetAuth();
+  profile = null;
+  partialCopy = null;
+  playlistOptions = [];
+  ++loadVersion;
+  clearPreview();
+  showAccount();
+  setStatus();
+  updateControls();
+});
+$('demoBtn').addEventListener('click', loadDemo);
+$('playlistSelect').addEventListener('change', () => {
+  if (busy === 'save') return;
+  ++loadVersion;
+  clearPreview();
+  setStatus();
+  updateControls();
+});
+$('loadBtn').addEventListener('click', loadSelected);
+for (const id of ['spacingMode', 'gapInput', 'loopRule', 'creditRule']) $(id).addEventListener('change', updateRule);
+$('rerollBtn').addEventListener('click', () => { if (!busy) generate(true); });
+$('saveBtn').addEventListener('click', showSaveDialog);
+$('overwriteBtn').addEventListener('click', () => saveChoice(true));
+$('copyBtn').addEventListener('click', () => saveChoice(false));
+$('resumeCopy').addEventListener('click', resumeCopy);
+$('dismissCopy').addEventListener('click', () => {
+  if (busy || !partialCopy) return;
+  partialCopy = null;
+  setStatus();
+});
+$('addGroup').addEventListener('click', editGroup);
+$('artistSearch').addEventListener('input', renderGroupList);
+$('groupForm').addEventListener('submit', saveGroup);
+$('cancelGroup').addEventListener('click', () => $('groupDialog').close());
+$('originalTab').addEventListener('click', () => selectView('original'));
+$('resultTab').addEventListener('click', () => selectView('current'));
+$('previousTab').addEventListener('click', () => selectView('previous'));
+$('trackSearch').addEventListener('input', () => { trackPage = 0; renderTracks(); });
+$('prevPage').addEventListener('click', () => { trackPage--; renderTracks(); });
+$('nextPage').addEventListener('click', () => { trackPage++; renderTracks(); });
+$('moreArtists').addEventListener('click', () => {
+  const data = selectedPreview();
+  if (!data) return;
+  artistLimit += 20;
+  renderArtistDetails(data.original, data.result);
+});
+
+async function init() {
+  setBusy('account');
+  try {
+    if (!await completeLogin()) return;
+    setStatus('Connecting to Spotify…', {progress: [null, 100]});
+    profile = await api('/me');
+    showAccount();
+    await loadPlaylists();
+    setStatus();
+  } catch (error) {
+    forgetAuth();
+    profile = null;
+    showAccount();
+    setStatus(error.message, {error: true});
+    log(error.message);
+  } finally {
+    setBusy('');
+  }
+}
+
+init();
+  </script>
+</body>
+</html>
